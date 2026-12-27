@@ -61,6 +61,13 @@ struct MainView: View {
                     .listStyle(.sidebar)
                 }
                 Divider()
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Files or drives still refused?").font(.callout)
+                    Button("Check File Access") { openWindow(id: FileAccessView.windowID) }
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Divider()
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 6) {
                         Circle().fill(doctor.monitorEnabled ? DoctorStyle.accent : .secondary).frame(width: 6, height: 6)

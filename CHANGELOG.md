@@ -3,6 +3,13 @@
 All notable changes to this project are documented in this file, following
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+- Add a File Access window for files or drives macOS refuses although a
+  permission is on. It lists running programs whose file was deleted or
+  replaced, which macOS can no longer identify, and can ask macOS to look
+  every permission up again without changing any.
+
 ## [0.1.0] - 2026-11-01
 
 - Add the DeviceControlDoctor SwiftUI app: watch apps whose Device Control and

@@ -38,11 +38,15 @@ No external packages, server, API key, or network connection is needed at runtim
 5. **Try restarting first.** Expand App identity and choose Restart to request a normal quit/reopen without changing permissions. This can help distinguish startup-timing failures from stale approvals. No force-quit is used.
 6. **Repair a selected client.** The repair dialog shows the exact path, bundle ID, and services. Confirming runs one `tccutil reset SERVICE BUNDLE_ID` command per selected service. Reset clears approval; enable the app again in System Settings and retest. Resets affect all copies sharing that bundle ID. Path-based clients are Settings-only.
 
+7. **Check file access.** For files or drives macOS refuses although a permission is on, choose Check File Access in the sidebar, the menu bar item, or the Window menu (File Access). It lists running programs whose file was deleted or replaced, often by an update. macOS can't identify such a program any more and can then refuse files to it and to everything the same app started. Restart it, or the app that started it. If files are still refused, Ask macOS to Check Again makes macOS look every permission up again. That changes no permission.
+
 The menu bar item keeps the app accessible when its windows close. Optional checks run every minute while the app is running, after watched apps launch, and after wake. Launch at login is opt-in in Settings. Monitoring never resets permissions or restarts apps.
 
 ## Evidence and privacy
 
 - Uses `/usr/bin/tccutil` and `/usr/bin/codesign` through fixed executable paths and argument arrays, with bounded output and timeouts. No shell interpolation, database edits, `sudo`, injection, or private TCC framework calls.
+- The file access check asks the kernel for each running program's file (`proc_pidpath`), as macOS does before it decides. It only reads, runs when you open or return to its window, and needs no permission. The names and paths it shows are not stored or added to reports.
+- Ask macOS to Check Again posts the notification `com.apple.tcc.access.changed`, which macOS itself posts after each permission change. Apple does not document it, so a macOS update may end its effect. It is sent only when you choose the button: macOS then examines the running programs, and one it can't identify can itself start a refusal.
 - Does not need its own Accessibility, Input Monitoring, Screen Recording, or Full Disk Access grant for its normal operation.
 - Checks the current app path, fresh on-disk bundle metadata, signing identifier, Team ID, designated requirement, and signature validity. A signature change is a diagnostic clue, not proof that authorization was lost.
 - Passing observations are invalidated on a new Doctor session, app launch, detected app-version/identity changes, permission-state changes, and reset. The last-known-working date and activity history remain historical evidence.
@@ -53,9 +57,9 @@ The menu bar item keeps the app accessible when its windows close. Optional chec
 
 ## Project layout
 
-- `Sources/DoctorCore`: permission/evidence models, strict CLI parsing, constrained repair plans.
-- `Sources/DeviceControlDoctor`: native SwiftUI interface, discovery, command execution, identity checks, persistence, and repair orchestration.
-- `Tests`: output fixtures, reset-scope constraints, command execution/timeout tests, and fresh-metadata regression coverage. Tests never reset real permissions.
+- `Sources/DoctorCore`: permission/evidence models, strict CLI parsing, constrained repair plans, and the file access report.
+- `Sources/DeviceControlDoctor`: native SwiftUI interface, discovery, command execution, identity checks, running programs, persistence, and repair orchestration.
+- `Tests`: output fixtures, reset-scope constraints, command execution/timeout tests, fresh-metadata regression coverage, and real programs whose files are deleted while they run. Tests never reset real permissions or ask macOS to check them again.
 - `Resources`: app metadata, generated raster/iconset/ICNS, and the exact image-generation prompt.
 - `scripts/build-app.sh`: release build, app bundle packaging, and signing.
 

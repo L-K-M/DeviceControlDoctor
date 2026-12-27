@@ -8,6 +8,13 @@ import XCTest
         func read() throws -> [RunningProcess] { try result.get() }
     }
 
+    /// Gives each check the next list.
+    private final class Lists: RunningProcessReading, @unchecked Sendable {
+        private var lists: [[RunningProcess]]
+        init(_ lists: [[RunningProcess]]) { self.lists = lists }
+        func read() -> [RunningProcess] { lists.removeFirst() }
+    }
+
     private let time = Date(timeIntervalSince1970: 1_800_000_000)
     private var requests = 0
 
@@ -33,6 +40,29 @@ import XCTest
         await store.check()
         XCTAssertNil(store.report)
         XCTAssertNotNil(store.failure)
+    }
+
+    func testMacOSCanBeAskedOnceTheFirstCheckEnded() async {
+        let found = store(.success([]))
+        XCTAssertFalse(found.canAskForRecheck)
+        await found.check()
+        XCTAssertTrue(found.canAskForRecheck)
+
+        let failed = store(.failure(POSIXError(.EPERM)))
+        await failed.check()
+        XCTAssertTrue(failed.canAskForRecheck)
+    }
+
+    func testAChangedListTakesBackTheLastRequest() async {
+        let editor = RunningProcess(id: 7, parentID: 1, shortName: "editor", file: .missing)
+        let store = FileAccessStore(reader: Lists([[], [], [editor]]), appName: { _ in nil },
+                                    requestRecheck: { 0 }, now: { self.time })
+        await store.check()
+        store.askForRecheck()
+        await store.check()
+        XCTAssertEqual(store.request, .sent(time))
+        await store.check()
+        XCTAssertNil(store.request)
     }
 
     func testAskingMacOSIsRecordedWithItsOutcome() {

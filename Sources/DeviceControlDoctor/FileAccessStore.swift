@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import DoctorCore
 
 /// The File Access window's state: the programs macOS can't identify, and the
@@ -20,6 +21,10 @@ import DoctorCore
     private let now: () -> Date
     private var isChecking = false
 
+    /// False until a first check has ended. Before that, nothing says whether
+    /// programs have to be restarted first.
+    var canAskForRecheck: Bool { report != nil || failure != nil }
+
     init(reader: any RunningProcessReading = RunningProcessReader(),
          appName: @escaping (Int32) -> String? = { NSRunningApplication(processIdentifier: $0)?.localizedName },
          requestRecheck: @escaping () -> UInt32 = PermissionRecheck.request,
@@ -39,7 +44,10 @@ import DoctorCore
         let reader = self.reader
         do {
             let processes = try await Task.detached(priority: .userInitiated) { try reader.read() }.value
-            report = FileAccessReport(processes: processes, checkedAt: now(), appName: appName)
+            let current = FileAccessReport(processes: processes, checkedAt: now(), appName: appName)
+            // The last request was about other programs than the ones now listed.
+            if current.programs != report?.programs { request = nil }
+            report = current
             failure = nil
         } catch {
             // An old list would look like the current state.

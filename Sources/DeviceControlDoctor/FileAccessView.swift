@@ -35,7 +35,9 @@ struct FileAccessView: View {
             Label("The running programs couldn’t be read. \(failure)", systemImage: "exclamationmark.triangle")
         } else if let report = fileAccess.report {
             if report.programs.isEmpty {
-                Text("None. macOS can identify every program that is running.")
+                Text(report.uncheckedCount == 0
+                    ? "None. macOS can identify every program that is running."
+                    : "None found among the programs that could be checked.")
             } else {
                 Text("macOS can’t identify these programs, because their files were deleted or replaced while they were running. It can then refuse files to them and to everything the same app started.")
                     .fixedSize(horizontal: false, vertical: true)
@@ -75,17 +77,26 @@ struct FileAccessView: View {
             Label("Restart the programs above first, or files can be refused again.", systemImage: "exclamationmark.triangle")
         }
         HStack {
-            switch fileAccess.request {
-            case .sent(let date):
-                Text("Asked at \(date.formatted(date: .omitted, time: .standard)). Try the file again.")
-                    .foregroundStyle(.secondary)
-            case .failed(let status):
-                Text("macOS didn’t take the request (error \(status)).")
-            case nil:
-                EmptyView()
+            if let request = fileAccess.request {
+                Text(outcome(of: request)).foregroundStyle(.secondary)
             }
             Spacer()
-            Button("Ask macOS to Check Again") { fileAccess.askForRecheck() }
+            Button("Ask macOS to Check Again") {
+                fileAccess.askForRecheck()
+                guard let request = fileAccess.request else { return }
+                // VoiceOver stays on the button and would not read the new text.
+                AccessibilityNotification.Announcement(outcome(of: request)).post()
+            }
+            .disabled(!fileAccess.canAskForRecheck)
+        }
+    }
+
+    private func outcome(of request: FileAccessStore.Request) -> String {
+        switch request {
+        case .sent(let date):
+            "Asked at \(date.formatted(date: .omitted, time: .standard)). Try the file again."
+        case .failed(let status):
+            "macOS didn’t take the request (error \(status))."
         }
     }
 }

@@ -9,7 +9,9 @@ Control and Data Access (formerly Accessibility) permission looks enabled but
 does not work. It keeps three things separate: the permission record macOS
 reports, the on-disk identity of the app being checked, and a functional
 observation the user confirms in the Test Pad. A recorded grant never becomes
-an automatic "healthy" result. Requires macOS 14; the `tccutil list`
+an automatic "healthy" result. A separate File Access window covers refused
+files and drives: running programs macOS can no longer identify, and a request
+to look the permissions up again. Requires macOS 14; the `tccutil list`
 permission-record queries additionally need a macOS that exposes that
 subcommand (verified on macOS 27.2) and degrade to `.unavailable` elsewhere.
 
@@ -21,11 +23,14 @@ subcommand (verified on macOS 27.2) and degrade to `.unavailable` elsewhere.
 - **Layout:** `Package.swift` at the root (two modules, no `.xcodeproj`):
   - `Sources/DoctorCore/` — pure logic: `Models` (permission/evidence types),
     `TCCOutputParser` (strict CLI output parsing), `RepairPlan` (constrained
-    reset plans). Everything testable lives here.
+    reset plans), `FileAccessReport` (programs without a file). Everything
+    testable lives here.
   - `Sources/DeviceControlDoctor/` — the app: SwiftUI views (`AppViews`,
     `DeviceControlDoctorApp`), `DoctorStore` (state + orchestration),
     `AppCatalog` (discovery), `IdentityInspector` (codesign metadata),
-    `ProcessRunner` (subprocess boundary).
+    `ProcessRunner` (subprocess boundary); `FileAccessView`/`FileAccessStore`
+    with `RunningProcessReader` (kernel process list) and
+    `PermissionRecheck` (the notification).
 - **System access:** `/usr/bin/tccutil` and `/usr/bin/codesign` through fixed
   executable paths and argument arrays via `ProcessRunner` — no shell
   interpolation, bounded output, timeouts, `LC_ALL=C`. No `sudo`, no direct
@@ -67,6 +72,9 @@ are cut by tagging: `scripts/release.sh X.Y.Z --push` — see `CICD.md`.
 
 - **Never auto-treat a permission record as functional.** The three-way split
   (record vs identity vs observation) is the product's core claim.
+- **Ask macOS to check again only on the user's click.** `PermissionRecheck`
+  must never run on a timer, at launch or from the monitor: macOS then examines
+  every running program, and one it can't identify can start a refusal.
 - **Errors are not denials.** Unsupported commands, timeouts, empty or
   unparsable output map to `.unavailable`/`.unknown`, never to a negative
   result.

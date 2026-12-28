@@ -4,6 +4,7 @@ import AppKit
 @main struct DeviceControlDoctorApp: App {
     @NSApplicationDelegateAdaptor(DoctorAppDelegate.self) var appDelegate
     @StateObject private var doctor = DoctorStore()
+    @StateObject private var fileAccess = FileAccessStore()
     var body: some Scene {
         WindowGroup("DeviceControlDoctor", id: "main") {
             MainView().environmentObject(doctor).tint(.teal)
@@ -21,6 +22,10 @@ import AppKit
             TestPadView().environmentObject(doctor).tint(.teal)
         }
         .defaultSize(width: 700, height: 640)
+        Window("File Access", id: FileAccessView.windowID) {
+            FileAccessView().environmentObject(fileAccess).tint(.teal)
+        }
+        .defaultSize(width: 560, height: 500)
         Settings { SettingsView().environmentObject(doctor).tint(.teal) }
         MenuBarExtra("DeviceControlDoctor", systemImage: "stethoscope") {
             DoctorMenu().environmentObject(doctor)
@@ -41,6 +46,7 @@ private struct DoctorMenu: View {
             NSApp.activate(ignoringOtherApps: true)
         }
         Button("Open Test Pad") { openWindow(id: "test-pad"); NSApp.activate(ignoringOtherApps: true) }
+        Button("Check File Access") { openWindow(id: FileAccessView.windowID); NSApp.activate(ignoringOtherApps: true) }
         Button(doctor.isChecking ? "Checking…" : "Refresh Permissions") { doctor.refresh() }
             .disabled(doctor.isChecking || doctor.isRepairing)
         Toggle("Check every minute", isOn: $doctor.monitorEnabled)

@@ -66,6 +66,9 @@ public struct WatchedApp: Codable, Identifiable, Sendable {
     public var expectedServices: [PermissionService] = []
     public var readings: [PermissionReading] = []
     public var identity: AppIdentity = AppIdentity()
+    /// The last identity that could be checked. `identity` is blank while the app is
+    /// missing, and the check after that needs something to compare with.
+    public var checkedIdentity: AppIdentity?
     public var identityChangedAt: Date?
     public var functionalTest: FunctionalTest?
     public var lastKnownWorking: Date?

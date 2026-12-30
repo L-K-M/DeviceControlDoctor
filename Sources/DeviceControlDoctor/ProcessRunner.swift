@@ -7,9 +7,18 @@ struct CommandResult: Sendable {
     var timedOut: Bool = false
 }
 
+/// Runs a system tool. The tests answer in its place.
+protocol CommandRunning: Sendable {
+    func run(_ executable: String, _ arguments: [String]) async -> CommandResult
+}
+
 /// Only fixed system executables and argument arrays are used. No shell is involved.
-struct ProcessRunner: Sendable {
-    func run(_ executable: String, _ arguments: [String], timeout: TimeInterval = 8) async -> CommandResult {
+struct ProcessRunner: CommandRunning {
+    func run(_ executable: String, _ arguments: [String]) async -> CommandResult {
+        await run(executable, arguments, timeout: 8)
+    }
+
+    func run(_ executable: String, _ arguments: [String], timeout: TimeInterval) async -> CommandResult {
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .utility).async {
                 let process = Process()

@@ -9,6 +9,8 @@ All notable changes to this project are documented in this file, following
   permission is on. It lists running programs whose file was deleted or
   replaced, which macOS can no longer identify, and can ask macOS to look
   every permission up again without changing any.
+- Notice a changed signature also if the app was missing for a while.
+- Keep the recorded test if a signature check times out or a reset fails.
 
 ## [0.1.0] - 2026-11-01
 

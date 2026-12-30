@@ -21,7 +21,7 @@ import UniformTypeIdentifiers
         didSet { UserDefaults.standard.set(monitorEnabled, forKey: "monitorEnabled") }
     }
     @Published var launchAtLogin = false
-    private let runner = ProcessRunner()
+    private let runner: CommandRunning
     private var timer: Timer?
     private var subscriptions = Set<AnyCancellable>()
     private var storageHealthy = true
@@ -29,8 +29,9 @@ import UniformTypeIdentifiers
 
     var selectedApp: WatchedApp? { apps.first { $0.id == selectedID } }
 
-    init() {
-        storageURL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    init(storageURL: URL? = nil, runner: CommandRunning = ProcessRunner()) {
+        self.runner = runner
+        self.storageURL = storageURL ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("DeviceControlDoctor/watchlist.json")
         if UserDefaults.standard.object(forKey: "monitorEnabled") != nil {
             monitorEnabled = UserDefaults.standard.bool(forKey: "monitorEnabled")
@@ -112,9 +113,9 @@ import UniformTypeIdentifiers
             }
             readings.append(.init(service: service, result: result))
         }
-        let identity = current == nil ? AppIdentity() : await IdentityInspector().inspect(path: initial.path)
+        let identity = current == nil ? AppIdentity() : await IdentityInspector(runner: runner).inspect(path: initial.path)
         guard let index = apps.firstIndex(where: { $0.id == id }) else { return }
-        let oldIdentity = apps[index].identity
+        let oldIdentity = apps[index].checkedIdentity ?? apps[index].identity
         let identityChanged = oldIdentity.signatureValid != nil && identity.signatureValid != nil &&
             (oldIdentity.requirement != identity.requirement || oldIdentity.signingIdentifier != identity.signingIdentifier || oldIdentity.teamIdentifier != identity.teamIdentifier || oldIdentity.signatureValid != identity.signatureValid)
         if current == nil || (initial.canReset && current?.bundleID != initial.bundleID) { apps[index].functionalTest = nil }
@@ -136,6 +137,7 @@ import UniformTypeIdentifiers
         }
         apps[index].readings = readings
         apps[index].identity = identity
+        apps[index].checkedIdentity = identity.signatureValid == nil ? oldIdentity : identity
     }
 
     func discoverApps() {
@@ -274,8 +276,10 @@ import UniformTypeIdentifiers
         }
         var succeeded: [String] = []
         var failures: [String] = []
+        var mayHaveChanged = false
         for (service, arguments) in zip(plan.services, plan.arguments) {
             let result = await runner.run("/usr/bin/tccutil", arguments)
+            if result.exitCode == 0 || result.timedOut { mayHaveChanged = true }
             if result.exitCode == 0 && !result.timedOut {
                 succeeded.append(service.title)
                 addEvent(app, "Reset \(service.title) for \(app.bundleID). User approval is required again.")
@@ -285,7 +289,8 @@ import UniformTypeIdentifiers
                 addEvent(app, "Reset did not report success for \(service.title). \(detail)")
             }
         }
-        if let index = apps.firstIndex(where: { $0.id == appID }) { apps[index].functionalTest = nil }
+        // A reset that failed leaves the permission as it was, and the last test still counts.
+        if mayHaveChanged, let index = apps.firstIndex(where: { $0.id == appID }) { apps[index].functionalTest = nil }
         save()
         isRepairing = false
         if !succeeded.isEmpty {
